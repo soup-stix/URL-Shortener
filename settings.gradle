@@ -1,0 +1,4 @@
+rootProject.name = 'shorturl'
+include 'common'
+include 'redirect'
+include 'create'
