@@ -1,0 +1,82 @@
+version: "3.9"
+
+services:
+
+  mongodb:
+    image: mongo:8
+    container_name: shorturl-mongodb
+    restart: unless-stopped
+
+    ports:
+      - "27017:27017"
+
+    volumes:
+      - mongodb-data:/data/db
+
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: shorturl-redis
+    restart: unless-stopped
+
+    ports:
+      - "6379:6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  create-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: create
+
+    container_name: shorturl-create
+
+    restart: unless-stopped
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/shorturl
+      BASE_URL: http://localhost:8081
+
+  redirect-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: redirect
+
+    container_name: shorturl-redirect
+
+    restart: unless-stopped
+
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    ports:
+      - "8081:8081"
+
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017/shorturl
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+
+volumes:
+  mongodb-data:

@@ -12,6 +12,7 @@ import org.example.common.service.UrlService;
 import org.example.common.utils.Base62Encoder;
 import org.example.common.utils.Feistel42;
 import org.example.create.properties.UrlProperties;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -42,7 +43,7 @@ public class URLShorteningService {
     /**
      * Creates a shortened URL.
      */
-    public String shorten(String url, String alias, Duration ttl) {
+    public String shorten(String url, String alias, String ttl) {
 
         if (alias != null && !alias.isBlank()) {
 
@@ -105,7 +106,9 @@ public class URLShorteningService {
         return shortCode;
     }
 
-    private Instant computeExpiry(Duration requestedTtl) {
+    private Instant computeExpiry(String ttl) {
+
+        Duration requestedTtl = parseTtl(ttl);
 
         if (requestedTtl == null) {
 
@@ -113,13 +116,31 @@ public class URLShorteningService {
                 return null;
             }
 
-            return Instant.now().plus(urlProperties.getDefaultTtl());
+            requestedTtl = urlProperties.getDefaultTtl();
         }
 
         if (requestedTtl.compareTo(urlProperties.getMaxTtl()) > 0) {
-            throw new InvalidTtlException("TTL exceeds maximum allowed.");
+            throw new InvalidTtlException(
+                    "TTL exceeds maximum allowed of "
+                            + urlProperties.getMaxTtl()
+            );
         }
 
         return Instant.now().plus(requestedTtl);
+    }
+
+    private Duration parseTtl(String ttl) {
+
+        if (ttl == null || ttl.isBlank()) {
+            return null;
+        }
+
+        try {
+            return DurationStyle.detectAndParse(ttl);
+        } catch (IllegalArgumentException ex) {
+            throw new InvalidTtlException(
+                    "Invalid TTL. Examples: 30m, 12h, 7d, 365d."
+            );
+        }
     }
 }

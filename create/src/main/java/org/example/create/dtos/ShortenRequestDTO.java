@@ -26,6 +26,6 @@ public class ShortenRequestDTO {
     )
     private String alias;
 
-    private Duration ttl;
+    private String ttl;
 
 }
