@@ -2,7 +2,7 @@ package org.example.common.service;
 
 import lombok.RequiredArgsConstructor;
 import org.example.common.entities.UrlMapping;
-import org.example.common.repository.UrlRepository;
+//import org.example.common.repository.UrlRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -15,6 +15,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class UrlService {
 
+    @Autowired
     private final MongoTemplate mongoTemplate;
 
     public UrlMapping insert(UrlMapping mapping) {

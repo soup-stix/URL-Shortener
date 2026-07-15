@@ -1,61 +1,102 @@
 # URL Shortener
 
-A microservice-based URL shortener built with Spring Boot, MongoDB, and Redis.
+A production-inspired URL shortening service built using **Spring Boot**, **MongoDB**, **Redis**, and **Docker**.
 
-## Overview
+The project follows a microservice architecture consisting of separate services for URL creation and URL redirection.
 
-This project consists of two independently deployable services:
+---
 
-* **Create Service** – Generates short URLs.
-* **Redirect Service** – Resolves short URLs and redirects users to the original URL.
+# Features
 
-The services share a common module containing entities, utilities, MongoDB access, exception handling, and common configuration.
+* Collision-free 7-character Base62 short codes
+* Atomic MongoDB sequence generation
+* Feistel permutation for non-sequential public IDs
+* MongoDB persistence
+* Redis caching for redirects
+* Custom aliases
+* URL validation
+* Configurable URL expiration (TTL)
+* Global exception handling
+* Request ID logging
+* Spring Boot Actuator
+* Prometheus metrics
+* Docker Compose support
+* One-command local deployment
 
-## Architecture
+---
+
+# Architecture
 
 ```text
-                    +----------------------+
-POST /shorten ----> |  Create Service      |
-                    +----------------------+
-                             │
-                     Atomic Mongo Counter
-                             │
-                             ▼
-                     Feistel Permutation
-                             │
-                             ▼
-                        Base62 Encoding
-                             │
-                             ▼
-                          MongoDB
-
-
-GET /{code} -------> +----------------------+
-                     | Redirect Service     |
                      +----------------------+
-                          │
-                    Redis Cache
-                     │       │
-                  HIT│       │MISS
-                     ▼       ▼
-                 Redirect  MongoDB
+POST /shorten -----> |  Create Service      |
+                     +----------------------+
+                              │
+                   Atomic MongoDB Counter
+                              │
+                              ▼
+                     Feistel Permutation
+                              │
+                              ▼
+                        Base62 Encoding
+                              │
+                              ▼
+                           MongoDB
+
+
+GET /{code} --------> +----------------------+
+                      | Redirect Service     |
+                      +----------------------+
+                              │
+                         Redis Cache
+                        │            │
+                     Cache Hit   Cache Miss
+                        │            │
+                        ▼            ▼
+                   301 Redirect   MongoDB
+                                      │
+                                      ▼
+                               Populate Cache
+                                      │
+                                      ▼
+                                301 Redirect
 ```
 
-## Features
+---
 
-* Generate collision-free 7-character Base62 short codes.
-* Redirect using HTTP **301 Moved Permanently**.
-* MongoDB persistence.
-* Redis caching for fast redirects.
-* Custom aliases.
-* URL validation.
-* Configurable expiration (TTL).
-* Global exception handling.
-* Request ID logging.
-* Spring Boot Actuator.
-* Prometheus metrics endpoint.
+# Project Structure
 
-## Tech Stack
+```text
+shorturl/
+│
+├── common/
+│   ├── entities
+│   ├── service
+│   ├── utils
+│   ├── filters
+│   ├── exception
+│   └── configuration
+│
+├── create/
+│   ├── controller
+│   ├── dto
+│   ├── service
+│   └── config
+│
+├── redirect/
+│   ├── controller
+│   └── service
+│
+├── Dockerfile
+├── docker-compose.yml
+├── build.gradle
+├── settings.gradle
+└── gradlew
+```
+
+---
+
+# Tech Stack
 
 * Java 25
 * Spring Boot 4
@@ -68,128 +109,78 @@ GET /{code} -------> +----------------------+
 * Spring Boot Actuator
 * Prometheus
 
-## Project Structure
+---
 
-```text
-shorturl/
-│
-├── common/
-│   ├── entities
-│   ├── service
-│   ├── utils
-│   ├── filters
-│   ├── exceptions
-│   └── configuration
-│
-├── create/
-│   ├── controller
-│   ├── service
-│   └── dto
-│
-├── redirect/
-│   ├── controller
-│   └── service
-│
-├── build.gradle
-└── settings.gradle
-```
+# Prerequisites
 
-## Prerequisites
+The project requires only:
 
-Install:
+* Docker Desktop
+
+No local installation of Java, Gradle, MongoDB, or Redis is required when using Docker Compose.
+
+For local development without Docker:
 
 * Java 25
-* Gradle (or use the included Gradle Wrapper)
 * MongoDB
 * Redis
 
-Verify Java:
+---
+
+# Running the Project
+
+Start the complete application stack with a single command:
 
 ```bash
-java -version
+docker compose up --build
 ```
 
-Verify Gradle:
+This command automatically:
+
+* Builds both Spring Boot services
+* Starts MongoDB
+* Starts Redis
+* Starts the Create Service
+* Starts the Redirect Service
+
+---
+
+Stop everything:
 
 ```bash
-gradlew --version
+docker compose down
 ```
 
-## Configuration
-
-### MongoDB
-
-Default:
-
-```properties
-spring.data.mongodb.host=localhost
-spring.data.mongodb.port=27017
-spring.data.mongodb.database=shorturl
-```
-
-### Redis
-
-```properties
-spring.data.redis.host=localhost
-spring.data.redis.port=6379
-```
-
-### URL Shortener
-
-```properties
-app.url.base-url=http://localhost:8081
-app.url.default-ttl=30d
-app.url.max-ttl=365d
-app.url.allow-permanent=true
-```
-
-## Building
-
-From the project root:
+Remove containers and MongoDB data:
 
 ```bash
-gradlew clean build
+docker compose down -v
 ```
 
-## Running the Services
+---
 
-### Create Service
+# Services
 
-```bash
-gradlew :create:bootRun
-```
+| Service          |  Port |
+| ---------------- | ----: |
+| Create Service   |  8080 |
+| Redirect Service |  8081 |
+| MongoDB          | 27017 |
+| Redis            |  6379 |
 
-Runs on:
+---
 
-```
-http://localhost:8080
-```
+# API
 
-### Redirect Service
-
-```bash
-gradlew :redirect:bootRun
-```
-
-Runs on:
-
-```
-http://localhost:8081
-```
-
-Both services can also be started together using an IntelliJ Compound Run Configuration.
-
-## API
-
-### Create Short URL
+## Create Short URL
 
 **POST**
 
-```
+```text
 /shorten
 ```
 
-Example request:
+Example request
 
 ```json
 {
@@ -197,7 +188,7 @@ Example request:
 }
 ```
 
-or
+With custom alias
 
 ```json
 {
@@ -206,7 +197,16 @@ or
 }
 ```
 
-Example response:
+With expiration
+
+```json
+{
+  "url": "https://www.google.com",
+  "ttl": "7d"
+}
+```
+
+Example response
 
 ```json
 {
@@ -215,120 +215,213 @@ Example response:
 }
 ```
 
-### Redirect
+---
+
+## Redirect
 
 **GET**
 
-```
+```text
 /{code}
 ```
 
-Returns:
+Returns
 
 ```
 301 Moved Permanently
 ```
 
-with the `Location` header pointing to the original URL.
+with the `Location` header set to the original URL.
 
-Unknown codes return:
+Unknown short codes return
 
 ```
 404 Not Found
 ```
 
-## Design Decisions
+---
 
-### Collision-Free Short Code Generation
+# URL Expiration
 
-The system generates short codes using the following pipeline:
+URLs may optionally specify a TTL.
+
+Supported values include:
 
 ```
-Mongo Atomic Counter
-        ↓
-Unique Sequence Number
-        ↓
+30s
+15m
+12h
+7d
+365d
+```
+
+If omitted, the configured default TTL is applied.
+
+MongoDB automatically deletes expired URLs using a TTL index.
+
+---
+
+# Configuration
+
+## Create Service
+
+```properties
+app.base-url=http://localhost:8081
+
+app.url.default-ttl=30d
+app.url.max-ttl=365d
+app.url.allow-permanent=true
+```
+
+MongoDB:
+
+```properties
+spring.data.mongodb.uri=${MONGODB_URI:mongodb://localhost:27017/shorturl}
+```
+
+---
+
+## Redirect Service
+
+```properties
+spring.data.mongodb.uri=${MONGODB_URI:mongodb://localhost:27017/shorturl}
+
+spring.data.redis.host=${REDIS_HOST:localhost}
+spring.data.redis.port=${REDIS_PORT:6379}
+```
+
+---
+
+# Design Decisions
+
+## Collision-Free Generator
+
+Short codes are generated using the following pipeline:
+
+```text
+MongoDB Atomic Counter
+        │
+        ▼
+Unique Sequence
+        │
+        ▼
 Feistel Permutation
-        ↓
+        │
+        ▼
 Base62 Encoding
 ```
 
-This approach guarantees uniqueness because:
+The generator is collision-free because:
 
-* MongoDB's atomic counter produces a unique sequence.
-* A Feistel network is a bijection, preserving uniqueness.
-* Base62 encoding is reversible and one-to-one.
+* MongoDB provides a globally unique sequence using an atomic increment.
+* The Feistel network is a bijection, preserving uniqueness.
+* Base62 encoding is a one-to-one representation of the permuted value.
 
-Therefore, no two generated short codes collide.
+Therefore, each generated short code is unique.
 
-### Duplicate URL Policy
+---
 
-Each request to `POST /shorten` generates a **new** short URL, even if the original URL has been shortened previously.
+## Duplicate URL Policy
 
-This avoids an additional database lookup before insertion and allows multiple independent short links for the same destination.
+Each request to `POST /shorten` generates a new short URL, even if the original URL has already been shortened.
 
-### Custom Aliases
+This approach:
 
-Clients may optionally provide a custom alias.
+* avoids an additional database lookup,
+* keeps writes efficient,
+* allows multiple independent short links for the same destination.
 
-* Alias must be unique.
-* Existing aliases return **409 Conflict**.
+---
 
-### Redirect Performance
+## Custom Aliases
 
-Redirect requests first check Redis.
+Aliases are optional.
 
+If supplied:
+
+* they must be unique,
+* they are validated,
+* duplicate aliases return **409 Conflict**.
+
+---
+
+## Redirect Optimization
+
+The redirect service first checks Redis.
+
+```text
+Redis
+   │
+Hit/Miss
+   │
+MongoDB
 ```
-Redis HIT
-    ↓
-Immediate Redirect
 
-Redis MISS
-    ↓
-MongoDB Lookup
-    ↓
-Populate Redis
-    ↓
-Redirect
-```
+Frequently accessed URLs are served directly from Redis, reducing MongoDB load and improving latency.
 
-This minimizes MongoDB reads for frequently accessed URLs.
+---
 
-## Monitoring
+# Monitoring
 
-Actuator endpoints:
+Spring Boot Actuator endpoints
 
 ```
 /actuator/health
+/actuator/info
+/actuator/metrics
 /actuator/prometheus
 ```
 
-## Testing
+---
 
-Run all tests:
+# Logging
 
-```bash
-gradlew test
+Each incoming request receives a unique Request ID.
+
+Example log:
+
+```text
+2026-07-15 20:25:28.560
+[http-nio-8080-exec-3]
+[99949d2f-2613-405d-9ced-fd175e16a433]
+INFO
 ```
 
-Run tests for a specific module:
+This allows request tracing across the application.
+
+---
+
+# Testing
+
+Run all tests
 
 ```bash
-gradlew :create:test
-gradlew :redirect:test
+./gradlew test
 ```
 
-## Future Improvements
+Run tests for a specific module
+
+```bash
+./gradlew :create:test
+./gradlew :redirect:test
+```
+
+---
+
+# Future Improvements
 
 * Click analytics
+* Kafka-based asynchronous event processing
 * User authentication
 * Rate limiting
-* Distributed tracing
-* Kafka-based analytics pipeline
 * Custom domains
 * QR code generation
-* Bulk URL shortening
+* Distributed tracing
+* Multi-region deployment
+* Kubernetes deployment
 
-## License
+---
 
-This project is intended for educational and demonstration purposes.
+# License
+
+This project is provided for educational and demonstration purposes.

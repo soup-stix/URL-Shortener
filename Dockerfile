@@ -1,4 +1,4 @@
-# ---------- Build Stage ----------
+# Build
 FROM eclipse-temurin:25-jdk AS builder
 
 WORKDIR /app
@@ -6,27 +6,22 @@ WORKDIR /app
 COPY . .
 
 RUN chmod +x gradlew
-
 RUN ./gradlew clean :create:bootJar :redirect:bootJar --no-daemon
 
-# ---------- Create Service ----------
+# Create
 FROM eclipse-temurin:25-jre AS create
 
 WORKDIR /app
 
 COPY --from=builder /app/create/build/libs/*.jar app.jar
 
-EXPOSE 8080
+ENTRYPOINT ["java","-jar","/app/app.jar"]
 
-ENTRYPOINT ["java","-jar","app.jar"]
-
-# ---------- Redirect Service ----------
+# Redirect
 FROM eclipse-temurin:25-jre AS redirect
 
 WORKDIR /app
 
 COPY --from=builder /app/redirect/build/libs/*.jar app.jar
 
-EXPOSE 8081
-
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java","-jar","/app/app.jar"]
